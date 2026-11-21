@@ -1,66 +1,70 @@
 using Interfaces;
-using Modules.SOLID.Interfaces;
-using Modules.SOLID.Models;
-using Modules.SOLID.Repositories;
-using Modules.SOLID.Services;
 
 namespace Modules.SOLID.OCP;
 
 public class Exercise : ILearningModule
 {
-    public IReadOnlyDictionary<string, IServiceLevelPolicy> Policies = new
-        Dictionary<string, IServiceLevelPolicy>
-    {
-        ["Standard"] = new StandardServiceLevelService(),
-        ["Express"] = new ExpresserviceLevelService()
-    };
-
-    public string Name => "SOLID Refactoring: Order Fulfilment";
-    private readonly OrderValidationService OrderValidationService = new();
-    private OrderCostingService? OrderCostingService;
-    private readonly OrderReceiptService OrderReceiptService = new();
-    private readonly ConsoleOrderNotifierService Notifier = new();
-    private readonly OrderRepository OrderRepository = new();
+    public string Name => "SOLID Refactoring: Subscription Renewals";
 
     public void Run()
     {
-        OrderCostingService = new(Policies);
-
-        var processor = new OrderProcessor(OrderValidationService, OrderCostingService, OrderReceiptService, Notifier, OrderRepository);
-        var orders = new Order[]
+        var renewals = new[]
         {
-            new DeliveryOrder("A-101", "Ava", 2, "Standard", "Metro"),
-            new PickupOrder("A-102", "Noah", 1, "Express", "Store"),
-            new DeliveryOrder("A-103", "Mia", 3, "Express", "Regional")
+            new Subscription("S-101", "Ava", "Basic", 20m, true),
+            new Subscription("S-102", "Noah", "Premium", 40m, true),
+            new Subscription("S-103", "Mia", "Basic", 20m, false)
         };
 
-        foreach (var order in orders)
-        {
-            Console.WriteLine(processor.Process(order));
-            Console.WriteLine();
-        }
-
-        foreach (var record in OrderRepository.Records)
-            Console.WriteLine(record);
+        var processor = new RenewalProcessor();
+        foreach (var renewal in renewals)
+            Console.WriteLine(processor.Renew(renewal));
     }
 }
 
-public class OrderProcessor(IOrderValidationService orderValidationService,
-    IOrderCostingService orderCostingService,
-    IOrderReceiptService orderReceiptService,
-    IConsoleOrderNotifier consoleOrderNotifier,
-    IOrderRepository orderRepository)
+public record Subscription(string Id, string Customer, string Plan, decimal MonthlyPrice, bool PaymentMethodValid);
+
+public class RenewalProcessor
 {
-    public string Process(Order order)
+    private readonly RenewalStore _store = new();
+    private readonly EmailGateway _email = new();
+
+    public string Renew(Subscription subscription)
     {
-        orderValidationService.ValidateOrder(order);
+        if (string.IsNullOrWhiteSpace(subscription.Customer))
+            return "Rejected: missing customer";
 
-        var costs = orderCostingService.CalculateCosts(order);
-        var receipt = orderReceiptService.GenerateReceipt(order, costs);
+        if (!subscription.PaymentMethodValid)
+        {
+            _email.Send(subscription.Customer, "Your payment method was declined.");
+            return $"Declined: {subscription.Id}";
+        }
 
-        orderRepository.SaveOrder(order.Id, costs.Total);
-        consoleOrderNotifier.Notify(order.Customer, order.Id);
+        decimal amount;
+        if (subscription.Plan == "Basic")
+            amount = subscription.MonthlyPrice;
+        else if (subscription.Plan == "Premium")
+            amount = subscription.MonthlyPrice * 0.9m;
+        else
+            throw new ArgumentException("Unknown plan");
 
-        return receipt;
+        _store.Save(subscription.Id, amount);
+        _email.Send(subscription.Customer, $"Renewed {subscription.Id} for {amount:C}");
+        return $"Renewed: {subscription.Id}, charged {amount:C}";
+    }
+}
+
+public class RenewalStore
+{
+    public void Save(string subscriptionId, decimal amount)
+    {
+        Console.WriteLine($"Stored renewal {subscriptionId}: {amount:C}");
+    }
+}
+
+public class EmailGateway
+{
+    public void Send(string customer, string message)
+    {
+        Console.WriteLine($"Email to {customer}: {message}");
     }
 }
