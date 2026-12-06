@@ -8,9 +8,10 @@ public class Exercise : ILearningModule
 
     public void Run()
     {
-        var invoices = new InvoiceService();
-        var shipping = new ShippingService();
-        var printer = new PrintStation();
+        var instance = PrintQueue.Instance;
+        var invoices = new InvoiceService(instance);
+        var shipping = new ShippingService(instance);
+        var printer = new PrintStation(instance);
 
         invoices.PrintInvoice("INV-101");
         shipping.PrintLabel("ORD-201");
@@ -22,10 +23,20 @@ public class Exercise : ILearningModule
 
 public sealed class PrintQueue
 {
+    private static PrintQueue? _instance;
     private readonly Queue<string> _jobs = new();
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
 
-    public PrintQueue()
+    public static PrintQueue Instance
+    {
+        get
+        {
+            _instance ??= new PrintQueue();
+            return _instance;
+        }
+    }
+
+    private PrintQueue()
     {
         Console.WriteLine("Print queue initialised");
     }
@@ -47,9 +58,9 @@ public sealed class PrintQueue
     }
 }
 
-public class InvoiceService
+public class InvoiceService(PrintQueue printQueue)
 {
-    private readonly PrintQueue _queue = new();
+    private readonly PrintQueue _queue = printQueue;
 
     public void PrintInvoice(string invoiceNumber)
     {
@@ -57,9 +68,9 @@ public class InvoiceService
     }
 }
 
-public class ShippingService
+public class ShippingService(PrintQueue printQueue)
 {
-    private readonly PrintQueue _queue = new();
+    private readonly PrintQueue _queue = printQueue;
 
     public void PrintLabel(string orderNumber)
     {
@@ -67,9 +78,9 @@ public class ShippingService
     }
 }
 
-public class PrintStation
+public class PrintStation(PrintQueue printQueue)
 {
-    private readonly PrintQueue _queue = new();
+    private readonly PrintQueue _queue = printQueue;
 
     public void ProcessPendingJobs()
     {
