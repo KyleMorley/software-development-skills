@@ -26,13 +26,17 @@ public sealed class PrintQueue
     private static PrintQueue? _instance;
     private readonly Queue<string> _jobs = new();
     private readonly Lock _gate = new();
+    private static readonly Lock _instancecGate = new();
 
     public static PrintQueue Instance
     {
         get
         {
-            _instance ??= new PrintQueue();
-            return _instance;
+            lock (_instancecGate)
+            {
+                _instance ??= new PrintQueue();
+                return _instance;
+            }
         }
     }
 
