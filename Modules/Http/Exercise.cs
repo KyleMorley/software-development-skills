@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Interfaces;
@@ -51,8 +52,8 @@ public sealed class TodoApiClient(HttpClient httpClient)
         int userId, bool completed, CancellationToken cancellationToken = default)
     {
         var url = $"todos?userId={userId}&completed={completed.ToString().ToLowerInvariant()}";
-
-        using var response = await httpClient.GetAsync(url, cancellationToken);
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
 
         using var stream = await response.Content
             .ReadAsStreamAsync(cancellationToken);
@@ -69,7 +70,8 @@ public sealed class TodoApiClient(HttpClient httpClient)
     public async Task<Todo> CreateTodoAsync(
         CreateTodo todo, CancellationToken cancellationToken = default)
     {
-        using var response = await httpClient.PostAsJsonAsync("todos", todo, cancellationToken: cancellationToken);
+        var request = new HttpRequestMessage(HttpMethod.Post, todo.ToString());
+        using var response = await httpClient.SendAsync(request, cancellationToken: cancellationToken);
         response.EnsureSuccessStatusCode();
 
         var result = await response.Content.ReadFromJsonAsync<Todo>(cancellationToken: cancellationToken)
