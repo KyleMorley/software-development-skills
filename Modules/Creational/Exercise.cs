@@ -4,93 +4,63 @@ namespace Modules.Creational;
 
 public class Exercise : ILearningModule
 {
-    public string Name => "Shared print queue";
+    public string Name => "Background job registration";
 
     public void Run()
     {
-        var instance = PrintQueue.Instance;
-        var invoices = new InvoiceService(instance);
-        var shipping = new ShippingService(instance);
-        var printer = new PrintStation(instance);
+        var imports = new ImportService();
+        var exports = new ExportService();
 
-        invoices.PrintInvoice("INV-101");
-        shipping.PrintLabel("ORD-201");
-        invoices.PrintInvoice("INV-102");
+        var jobs = new[]
+        {
+            imports.Register("customers.csv"),
+            exports.Register("monthly-report.csv"),
+            imports.Register("products.csv"),
+            new ExportService().Register("inventory.csv")
+        };
 
-        printer.ProcessPendingJobs();
+        foreach (var job in jobs)
+        {
+            Console.WriteLine($"Job {job.Id}: {job.Description}");
+        }
+
+        Console.WriteLine($"Unique job IDs: {jobs.Select(job => job.Id).Distinct().Count()}/{jobs.Length}");
     }
 }
 
-public sealed class PrintQueue
+public sealed record BackgroundJob(long Id, string Description);
+
+public sealed class JobNumberAllocator
 {
-    private static PrintQueue? _instance;
-    private readonly Queue<string> _jobs = new();
-    private readonly Lock _gate = new();
-    private static readonly Lock _instancecGate = new();
+    private long _lastIssued;
 
-    public static PrintQueue Instance
+    public JobNumberAllocator()
     {
-        get
-        {
-            lock (_instancecGate)
-            {
-                _instance ??= new PrintQueue();
-                return _instance;
-            }
-        }
+        Console.WriteLine("Job number allocator initialised");
     }
 
-    private PrintQueue()
+    public long Next()
     {
-        Console.WriteLine("Print queue initialised");
-    }
-
-    public void Enqueue(string document)
-    {
-        lock (_gate)
-        {
-            _jobs.Enqueue(document);
-        }
-    }
-
-    public bool TryDequeue(out string? document)
-    {
-        lock (_gate)
-        {
-            return _jobs.TryDequeue(out document);
-        }
+        return Interlocked.Increment(ref _lastIssued);
     }
 }
 
-public class InvoiceService(PrintQueue printQueue)
+public class ImportService
 {
-    private readonly PrintQueue _queue = printQueue;
+    private readonly JobNumberAllocator _allocator = new();
 
-    public void PrintInvoice(string invoiceNumber)
+    public BackgroundJob Register(string fileName)
     {
-        _queue.Enqueue($"Invoice: {invoiceNumber}");
+        return new BackgroundJob(_allocator.Next(), $"Import {fileName}");
     }
 }
 
-public class ShippingService(PrintQueue printQueue)
+public class ExportService
 {
-    private readonly PrintQueue _queue = printQueue;
+    private readonly JobNumberAllocator _allocator = new();
 
-    public void PrintLabel(string orderNumber)
+    public BackgroundJob Register(string fileName)
     {
-        _queue.Enqueue($"Shipping label: {orderNumber}");
-    }
-}
-
-public class PrintStation(PrintQueue printQueue)
-{
-    private readonly PrintQueue _queue = printQueue;
-
-    public void ProcessPendingJobs()
-    {
-        while (_queue.TryDequeue(out var document))
-        {
-            Console.WriteLine($"Printed: {document}");
-        }
+        return new BackgroundJob(_allocator.Next(), $"Export {fileName}");
     }
 }
