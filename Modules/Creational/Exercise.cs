@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Interfaces;
 
 namespace Modules.Creational;
@@ -8,15 +9,16 @@ public class Exercise : ILearningModule
 
     public void Run()
     {
-        var admin = new AdminService();
-        var checkout = new CheckoutService();
+        var settings = FeatureSettings.Instance;
+        var admin = new AdminService(settings);
+        var checkout = new CheckoutService(settings);
 
         Console.WriteLine($"Before update: {checkout.GetCheckoutMode()}");
 
         admin.EnableExpressCheckout();
 
         Console.WriteLine($"After update: {checkout.GetCheckoutMode()}");
-        Console.WriteLine($"New consumer: {new CheckoutService().GetCheckoutMode()}");
+        Console.WriteLine($"New consumer: {new CheckoutService(settings).GetCheckoutMode()}");
 
         admin.DisableExpressCheckout();
 
@@ -24,12 +26,35 @@ public class Exercise : ILearningModule
     }
 }
 
-public sealed class FeatureSettings
+public interface IFeatureSettings
 {
-    private readonly object _gate = new();
+    public bool IsExpressCheckoutEnabled();
+    public void SetExpressCheckout(bool enabled);
+
+}
+
+public sealed class FeatureSettings : IFeatureSettings
+{
+    private readonly Lock _gate = new();
+    private readonly static Lock _entryGate = new();
+
+    private static FeatureSettings? _instance;
+
+    public static FeatureSettings Instance
+    {
+        get
+        {
+            lock(_entryGate)
+            {
+                _instance ??= new FeatureSettings();
+                return _instance;
+            }
+        }
+    }
+
     private bool _expressCheckoutEnabled;
 
-    public FeatureSettings()
+    private FeatureSettings()
     {
         Console.WriteLine("Feature settings initialised");
     }
@@ -51,9 +76,9 @@ public sealed class FeatureSettings
     }
 }
 
-public class AdminService
+public class AdminService(IFeatureSettings featureSettings)
 {
-    private readonly FeatureSettings _settings = new();
+    private readonly IFeatureSettings _settings = featureSettings;
 
     public void EnableExpressCheckout()
     {
@@ -66,9 +91,9 @@ public class AdminService
     }
 }
 
-public class CheckoutService
+public class CheckoutService(IFeatureSettings featureSettings)
 {
-    private readonly FeatureSettings _settings = new();
+    private readonly IFeatureSettings _settings = featureSettings;
 
     public string GetCheckoutMode()
     {
