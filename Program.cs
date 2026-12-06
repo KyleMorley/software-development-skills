@@ -2,7 +2,7 @@ using Interfaces;
 
 ILearningModule[] modules =
 [
-    new Modules.Creational.Exercise()
+    new Modules.Http.Exercise()
 ];
 
 foreach (var module in modules)
