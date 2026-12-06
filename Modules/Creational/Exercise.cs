@@ -4,83 +4,74 @@ namespace Modules.Creational;
 
 public class Exercise : ILearningModule
 {
-    public string Name => "Background job registration";
+    public string Name => "Application feature settings";
 
     public void Run()
     {
-        var allocator = JobNumberAllocator.Instance;
-        var imports = new ImportService(allocator);
-        var exports = new ExportService(allocator);
+        var admin = new AdminService();
+        var checkout = new CheckoutService();
 
-        var jobs = new[]
-        {
-            imports.Register("customers.csv"),
-            exports.Register("monthly-report.csv"),
-            imports.Register("products.csv"),
-            new ExportService(allocator).Register("inventory.csv")
-        };
+        Console.WriteLine($"Before update: {checkout.GetCheckoutMode()}");
 
-        foreach (var job in jobs)
-        {
-            Console.WriteLine($"Job {job.Id}: {job.Description}");
-        }
+        admin.EnableExpressCheckout();
 
-        Console.WriteLine($"Unique job IDs: {jobs.Select(job => job.Id).Distinct().Count()}/{jobs.Length}");
+        Console.WriteLine($"After update: {checkout.GetCheckoutMode()}");
+        Console.WriteLine($"New consumer: {new CheckoutService().GetCheckoutMode()}");
+
+        admin.DisableExpressCheckout();
+
+        Console.WriteLine($"After disabling: {checkout.GetCheckoutMode()}");
     }
 }
 
-public sealed record BackgroundJob(long Id, string Description);
-
-public interface IJobNumberAllocator
+public sealed class FeatureSettings
 {
-    public long Next();
-}
+    private readonly object _gate = new();
+    private bool _expressCheckoutEnabled;
 
-public sealed class JobNumberAllocator : IJobNumberAllocator
-{
-    private static JobNumberAllocator? _instance;
-    private readonly static Lock _gate = new();
-    private long _lastIssued;
-
-    public static JobNumberAllocator Instance
+    public FeatureSettings()
     {
-        get
+        Console.WriteLine("Feature settings initialised");
+    }
+
+    public bool IsExpressCheckoutEnabled()
+    {
+        lock (_gate)
         {
-            lock(_gate)
-            {
-                _instance ??= new JobNumberAllocator();
-                return _instance;
-            }
+            return _expressCheckoutEnabled;
         }
     }
 
-    public JobNumberAllocator()
+    public void SetExpressCheckout(bool enabled)
     {
-        Console.WriteLine("Job number allocator initialised");
-    }
-
-    public long Next()
-    {
-        return Interlocked.Increment(ref _lastIssued);
+        lock (_gate)
+        {
+            _expressCheckoutEnabled = enabled;
+        }
     }
 }
 
-public class ImportService(IJobNumberAllocator allocator)
+public class AdminService
 {
-    private readonly IJobNumberAllocator _allocator = allocator;
+    private readonly FeatureSettings _settings = new();
 
-    public BackgroundJob Register(string fileName)
+    public void EnableExpressCheckout()
     {
-        return new BackgroundJob(_allocator.Next(), $"Import {fileName}");
+        _settings.SetExpressCheckout(true);
+    }
+
+    public void DisableExpressCheckout()
+    {
+        _settings.SetExpressCheckout(false);
     }
 }
 
-public class ExportService(IJobNumberAllocator allocator)
+public class CheckoutService
 {
-    private readonly IJobNumberAllocator _allocator = allocator;
+    private readonly FeatureSettings _settings = new();
 
-    public BackgroundJob Register(string fileName)
+    public string GetCheckoutMode()
     {
-        return new BackgroundJob(_allocator.Next(), $"Export {fileName}");
+        return _settings.IsExpressCheckoutEnabled() ? "Express" : "Standard";
     }
 }
