@@ -4,29 +4,29 @@ namespace Modules.Http;
 
 public sealed class Exercise : ILearningModule
 {
-    public string Name => "Custom HTTP client - Photos";
+    public string Name => "Custom HTTP client - Users";
 
     public void Run()
     {
-        Console.WriteLine("Implement and demonstrate the photo API client.");
+        Console.WriteLine("Implement and demonstrate the user API client.");
     }
 }
 
-public sealed record Photo(int AlbumId, int Id, string Title, string Url, string ThumbnailUrl);
-public sealed record CreatePhoto(int AlbumId, string Title, string Url, string ThumbnailUrl);
+public sealed record User(int Id, string Name, string Username, string Email);
+public sealed record CreateUser(string Name, string Username, string Email);
 
-public sealed class PhotoApiClient
+public sealed class UserApiClient
 {
-    public PhotoApiClient(HttpClient httpClient)
+    public UserApiClient(HttpClient httpClient)
     {
         // TODO
     }
 
-    public Task<IReadOnlyList<Photo>> GetPhotosAsync(
-        int albumId, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<User>> GetUsersAsync(
+        string username, CancellationToken cancellationToken = default)
         => throw new NotImplementedException();
 
-    public Task<Photo> CreatePhotoAsync(
-        CreatePhoto photo, CancellationToken cancellationToken = default)
+    public Task<User> CreateUserAsync(
+        CreateUser user, CancellationToken cancellationToken = default)
         => throw new NotImplementedException();
 }
