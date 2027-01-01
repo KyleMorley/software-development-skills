@@ -61,7 +61,7 @@ public sealed class PostApiClient(HttpClient httpClient)
         using var request = new HttpRequestMessage(HttpMethod.Post, "/posts")
         {
             Content = new StringContent(
-                JsonSerializer.Serialize(post),
+                JsonSerializer.Serialize(post, _options),
                 System.Text.Encoding.UTF8,
                 "application/json"
             )
